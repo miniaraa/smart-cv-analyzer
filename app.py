@@ -123,5 +123,7 @@ if st.button("Analyze"):
         ]
     )
 
-    score = cosine_similarity(
-        vectors
+score = cosine_similarity(
+    vectors[0],
+    vectors[1]
+)[0][0]
