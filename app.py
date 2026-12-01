@@ -11,6 +11,7 @@ st.set_page_config(
 )
 
 st.title("📄 Smart CV Analyzer")
+
 st.write(
     "Upload a resume PDF and compare it with a job description using NLP."
 )
@@ -40,13 +41,10 @@ skills = [
 ]
 
 def extract_pdf_text(pdf_file):
-
     text = ""
 
     with pdfplumber.open(pdf_file) as pdf:
-
         for page in pdf.pages:
-
             page_text = page.extract_text()
 
             if page_text:
@@ -56,7 +54,6 @@ def extract_pdf_text(pdf_file):
 
 
 def clean_text(text):
-
     text = text.lower()
 
     text = re.sub(
@@ -108,9 +105,7 @@ if st.button("Analyze"):
         st.warning("Please enter a job description.")
         st.stop()
 
-    cv_text = extract_pdf_text(
-        uploaded_file
-    )
+    cv_text = extract_pdf_text(uploaded_file)
 
     vectorizer = TfidfVectorizer(
         stop_words="english"
@@ -123,7 +118,51 @@ if st.button("Analyze"):
         ]
     )
 
-score = cosine_similarity(
-    vectors[0],
-    vectors[1]
-)[0][0]
+    score = cosine_similarity(
+        vectors[0],
+        vectors[1]
+    )[0][0]
+
+    cv_skills = extract_skills(cv_text)
+
+    job_skills = extract_skills(job_text)
+
+    matching = list(
+        set(cv_skills) &
+        set(job_skills)
+    )
+
+    missing = list(
+        set(job_skills) -
+        set(cv_skills)
+    )
+
+    st.success(
+        f"Compatibility Score: {round(score * 100, 2)}%"
+    )
+
+    st.subheader("✅ Matching Skills")
+    st.write(matching)
+
+    st.subheader("❌ Missing Skills")
+    st.write(missing)
+
+    if missing:
+
+        st.subheader(
+            "💡 Recommendations"
+        )
+
+        for skill in missing:
+            st.write(
+                f"Add **{skill}** to your CV."
+            )
+
+    st.subheader(
+        "📄 Extracted Resume Text"
+    )
+
+    with st.expander(
+        "Show Resume Text"
+    ):
+        st.write(cv_text[:3000])
