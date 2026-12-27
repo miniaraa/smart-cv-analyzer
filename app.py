@@ -5,40 +5,99 @@ import re
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 
+
+# ============================================================
+# 1. PAGE CONFIGURATION
+# ============================================================
+
 st.set_page_config(
     page_title="Smart CV Analyzer",
-    page_icon="📄"
+    page_icon="📄",
+    layout="wide"
 )
 
 st.title("📄 Smart CV Analyzer")
 
 st.write(
-    "Upload a resume PDF and compare it with a job description using NLP."
+    "Analyze your resume against a job description "
+    "using NLP, TF-IDF, and Cosine Similarity."
 )
 
-skills = [
-    "python",
-    "sql",
-    "power bi",
-    "tableau",
-    "excel",
-    "machine learning",
-    "data analysis",
-    "statistics",
-    "deep learning",
-    "spark",
-    "java",
-    "aws",
-    "azure",
-    "tensorflow",
-    "pandas",
-    "mysql",
-    "mongodb",
-    "hadoop",
-    "hive",
-    "scala",
-    "powerpoint"
-]
+st.divider()
+
+
+# ============================================================
+# 2. SKILLS DATABASE
+# ============================================================
+
+# Each skill has a canonical name and possible variations.
+# This helps recognize terms such as PySpark and Apache Spark.
+
+SKILL_ALIASES = {
+    "Python": ["python"],
+    "SQL": ["sql"],
+    "Power BI": ["power bi", "powerbi"],
+    "Tableau": ["tableau"],
+    "Excel": ["excel", "microsoft excel"],
+    "Machine Learning": ["machine learning"],
+    "Data Analysis": ["data analysis", "data analytics"],
+    "Statistics": ["statistics", "statistical analysis"],
+    "Deep Learning": ["deep learning"],
+    "Apache Spark": ["apache spark", "pyspark", "spark"],
+    "PySpark": ["pyspark"],
+    "Java": ["java"],
+    "JavaScript": ["javascript"],
+    "AWS": ["aws", "amazon web services"],
+    "Azure": ["azure", "microsoft azure"],
+    "Azure Synapse": ["azure synapse", "synapse analytics"],
+    "Microsoft Fabric": ["microsoft fabric"],
+    "TensorFlow": ["tensorflow"],
+    "PyTorch": ["pytorch"],
+    "Pandas": ["pandas"],
+    "NumPy": ["numpy"],
+    "Scikit-learn": ["scikit-learn", "sklearn"],
+    "MySQL": ["mysql"],
+    "MongoDB": ["mongodb"],
+    "PostgreSQL": ["postgresql", "postgres"],
+    "Hadoop": ["hadoop"],
+    "Hive": ["apache hive", "hive"],
+    "Scala": ["scala"],
+    "Docker": ["docker"],
+    "Kubernetes": ["kubernetes"],
+    "Git": ["git"],
+    "GitHub": ["github"],
+    "Linux": ["linux"],
+    "ETL": ["etl"],
+    "Data Engineering": ["data engineering"],
+    "Data Pipelines": ["data pipeline", "data pipelines"],
+    "Data Visualization": ["data visualization"],
+    "Big Data": ["big data"],
+    "Natural Language Processing": ["nlp", "natural language processing"],
+    "Streamlit": ["streamlit"],
+    "Flask": ["flask"],
+    "FastAPI": ["fastapi"],
+    "Spring Boot": ["spring boot"],
+    "REST API": ["rest api", "restful api"],
+    "HTML": ["html"],
+    "CSS": ["css"],
+    "PowerPoint": ["powerpoint"],
+    "Word": ["microsoft word", "ms word"],
+    "AutoCAD": ["autocad"],
+    "SolidWorks": ["solidworks"],
+    "CATIA": ["catia"],
+    "Finite Element Analysis": ["finite element analysis", "fea"],
+    "Thermodynamics": ["thermodynamics"],
+    "Fluid Mechanics": ["fluid mechanics"],
+    "CNC Machining": ["cnc machining"],
+    "Manufacturing": ["manufacturing"],
+    "Mechanical Design": ["mechanical design"],
+    "Quality Control": ["quality control"]
+}
+
+
+# ============================================================
+# 3. PDF TEXT EXTRACTION
+# ============================================================
 
 def extract_pdf_text(pdf_file):
     text = ""
@@ -50,52 +109,127 @@ def extract_pdf_text(pdf_file):
             if page_text:
                 text += page_text + "\n"
 
-    return text
+    return text.strip()
 
+
+# ============================================================
+# 4. TEXT PREPROCESSING
+# ============================================================
 
 def clean_text(text):
     text = text.lower()
 
-    text = re.sub(
-        r'[^a-zA-Z\s]',
-        ' ',
-        text
-    )
+    # Keep letters and spaces.
+    text = re.sub(r"[^a-z\s]", " ", text)
 
-    text = re.sub(
-        r'\s+',
-        ' ',
-        text
-    )
+    # Remove extra spaces.
+    text = re.sub(r"\s+", " ", text)
 
     return text.strip()
 
 
+# ============================================================
+# 5. SKILL EXTRACTION
+# ============================================================
+
 def extract_skills(text):
+    found_skills = set()
 
     text = text.lower()
 
-    found = []
+    for skill, aliases in SKILL_ALIASES.items():
 
-    for skill in skills:
+        for alias in aliases:
 
-        if skill in text:
-            found.append(skill)
+            # Word boundaries prevent false substring matches.
+            pattern = (
+                r"(?<!\w)"
+                + re.escape(alias.lower())
+                + r"(?!\w)"
+            )
 
-    return found
+            if re.search(pattern, text):
+                found_skills.add(skill)
+                break
+
+    return found_skills
 
 
-uploaded_file = st.file_uploader(
-    "Upload Resume (PDF)",
-    type=["pdf"]
-)
+# ============================================================
+# 6. TF-IDF SIMILARITY
+# ============================================================
 
-job_text = st.text_area(
-    "Paste Job Description",
-    height=250
-)
+def calculate_similarity(cv_text, job_text):
 
-if st.button("Analyze"):
+    cv_clean = clean_text(cv_text)
+    job_clean = clean_text(job_text)
+
+    if not cv_clean or not job_clean:
+        return 0.0
+
+    vectorizer = TfidfVectorizer(
+        stop_words="english",
+        ngram_range=(1, 2)
+    )
+
+    vectors = vectorizer.fit_transform(
+        [cv_clean, job_clean]
+    )
+
+    similarity = cosine_similarity(
+        vectors[0],
+        vectors[1]
+    )[0][0]
+
+    return float(similarity * 100)
+
+
+# ============================================================
+# 7. MATCH CLASSIFICATION
+# ============================================================
+
+def classify_match(score):
+
+    if score >= 75:
+        return "Excellent Match", "🟢"
+
+    elif score >= 50:
+        return "Good Match", "🟡"
+
+    elif score >= 25:
+        return "Moderate Match", "🟠"
+
+    else:
+        return "Low Match", "🔴"
+
+
+# ============================================================
+# 8. USER INTERFACE
+# ============================================================
+
+col1, col2 = st.columns(2)
+
+with col1:
+
+    uploaded_file = st.file_uploader(
+        "📄 Upload Resume (PDF)",
+        type=["pdf"]
+    )
+
+with col2:
+
+    job_text = st.text_area(
+        "💼 Paste Job Description",
+        height=220,
+        placeholder="Paste the job requirements here..."
+    )
+
+
+# ============================================================
+# 9. ANALYSIS
+# ============================================================
+
+if st.button("🔍 Analyze CV", type="primary"):
 
     if uploaded_file is None:
         st.warning("Please upload a resume PDF.")
@@ -105,64 +239,246 @@ if st.button("Analyze"):
         st.warning("Please enter a job description.")
         st.stop()
 
-    cv_text = extract_pdf_text(uploaded_file)
+    try:
+        cv_text = extract_pdf_text(uploaded_file)
 
-    vectorizer = TfidfVectorizer(
-        stop_words="english"
+    except Exception as error:
+        st.error(f"Unable to read the PDF: {error}")
+        st.stop()
+
+    if not cv_text:
+        st.error(
+            "No readable text was found in this PDF. "
+            "Please upload a text-based PDF."
+        )
+        st.stop()
+
+    # Calculate textual similarity.
+    similarity_score = calculate_similarity(
+        cv_text,
+        job_text
     )
 
-    vectors = vectorizer.fit_transform(
-        [
-            clean_text(cv_text),
-            clean_text(job_text)
-        ]
-    )
-
-    score = cosine_similarity(
-        vectors[0],
-        vectors[1]
-    )[0][0]
-
+    # Extract skills.
     cv_skills = extract_skills(cv_text)
-
     job_skills = extract_skills(job_text)
 
-    matching = list(
-        set(cv_skills) &
-        set(job_skills)
+    # Compare CV and job skills.
+    matching_skills = sorted(
+        cv_skills.intersection(job_skills)
     )
 
-    missing = list(
-        set(job_skills) -
-        set(cv_skills)
+    missing_skills = sorted(
+        job_skills.difference(cv_skills)
     )
 
-    st.success(
-        f"Compatibility Score: {round(score * 100, 2)}%"
+    # Calculate skill coverage.
+    if job_skills:
+        skill_match_score = (
+            len(matching_skills) / len(job_skills)
+        ) * 100
+    else:
+        skill_match_score = None
+
+    match_label, match_icon = classify_match(
+        similarity_score
     )
 
-    st.subheader("✅ Matching Skills")
-    st.write(matching)
+    # ========================================================
+    # 10. RESULTS DASHBOARD
+    # ========================================================
 
-    st.subheader("❌ Missing Skills")
-    st.write(missing)
+    st.divider()
 
-    if missing:
+    st.header("📊 CV Analysis Results")
 
-        st.subheader(
-            "💡 Recommendations"
+    metric1, metric2, metric3 = st.columns(3)
+
+    with metric1:
+        st.metric(
+            "Text Similarity",
+            f"{similarity_score:.2f}%"
         )
 
-        for skill in missing:
-            st.write(
-                f"Add **{skill}** to your CV."
+    with metric2:
+        st.metric(
+            "Skills Match",
+            (
+                f"{skill_match_score:.2f}%"
+                if skill_match_score is not None
+                else "N/A"
             )
+        )
 
-    st.subheader(
-        "📄 Extracted Resume Text"
+    with metric3:
+        st.metric(
+            "Match Classification",
+            f"{match_icon} {match_label}"
+        )
+
+    st.subheader("Text Similarity")
+
+    st.progress(
+        min(max(similarity_score / 100, 0), 1)
     )
 
-    with st.expander(
-        "Show Resume Text"
-    ):
-        st.write(cv_text[:3000])
+    st.caption(
+        "Text similarity is calculated using "
+        "TF-IDF and Cosine Similarity. "
+        "It is not a probability of being hired."
+    )
+
+    # ========================================================
+    # 11. SKILLS ANALYSIS
+    # ========================================================
+
+    st.divider()
+
+    st.header("🧠 Skills Analysis")
+
+    left, right = st.columns(2)
+
+    with left:
+
+        st.subheader("✅ Matching Skills")
+
+        if matching_skills:
+
+            for skill in matching_skills:
+                st.success(skill)
+
+        else:
+            st.info(
+                "No matching skills were detected."
+            )
+
+    with right:
+
+        st.subheader("❌ Missing Skills")
+
+        if missing_skills:
+
+            for skill in missing_skills:
+                st.error(skill)
+
+        elif not job_skills:
+
+            st.info(
+                "No skills from the database were "
+                "detected in the job description."
+            )
+
+        else:
+            st.success(
+                "All detected job skills were found "
+                "in the resume!"
+            )
+
+    # ========================================================
+    # 12. SKILL COVERAGE
+    # ========================================================
+
+    st.divider()
+
+    st.header("📈 Skill Coverage")
+
+    if skill_match_score is not None:
+
+        st.progress(
+            min(max(skill_match_score / 100, 0), 1)
+        )
+
+        st.write(
+            f"**{len(matching_skills)}** out of "
+            f"**{len(job_skills)}** detected job skills "
+            "were found in the resume."
+        )
+
+    else:
+
+        st.info(
+            "Skill coverage cannot be calculated "
+            "because no known skills were detected "
+            "in the job description."
+        )
+
+    # ========================================================
+    # 13. PERSONALIZED RECOMMENDATIONS
+    # ========================================================
+
+    st.divider()
+
+    st.header("💡 Personalized Recommendations")
+
+    if missing_skills:
+
+        st.write(
+            "The following skills appear in the job "
+            "description but were not detected in "
+            "your resume:"
+        )
+
+        for skill in missing_skills:
+
+            st.write(
+                f"- **{skill}:** If you already have "
+                "this skill, highlight it with a "
+                "relevant example in your CV. "
+                "Otherwise, consider developing it "
+                "through training or projects."
+            )
+
+    elif not job_skills:
+
+        st.info(
+            "Add a more detailed job description "
+            "to generate skill-based recommendations."
+        )
+
+    else:
+
+        st.success(
+            "Your resume mentions all recognized "
+            "skills required by this job description."
+        )
+
+    if similarity_score < 40:
+
+        st.warning(
+            "Your resume has relatively low textual "
+            "similarity with this job description. "
+            "Consider highlighting relevant experience "
+            "and projects more clearly."
+        )
+
+    # ========================================================
+    # 14. DETECTED SKILLS
+    # ========================================================
+
+    st.divider()
+
+    with st.expander("🔎 View All Detected Skills"):
+
+        st.write("**Skills detected in CV:**")
+        st.write(sorted(cv_skills))
+
+        st.write("**Skills detected in job description:**")
+        st.write(sorted(job_skills))
+
+    # ========================================================
+    # 15. EXTRACTED RESUME TEXT
+    # ========================================================
+
+    with st.expander("📄 View Extracted Resume Text"):
+        st.text_area(
+            "Extracted CV Content",
+            value=cv_text,
+            height=300
+        )
+
+    st.caption(
+        "Note: Skill detection is based on a predefined "
+        "dictionary. A missing skill means it was not "
+        "detected in the resume, not necessarily that "
+        "the candidate does not possess it."
+    )
